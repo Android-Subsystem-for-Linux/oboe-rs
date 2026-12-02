@@ -147,7 +147,7 @@ impl SineParam {
 
 pub struct SineWave<F, C> {
     param: Arc<SineParam>,
-    phase: f32,
+    phase: AtomicF32,
     marker: PhantomData<(F, C)>,
 }
 
@@ -162,27 +162,22 @@ impl<F, C> SineWave<F, C> {
         println!("init SineWave generator");
         Self {
             param: param.clone(),
-            phase: 0.0,
+            phase: AtomicF32::new(0.0),
             marker: PhantomData,
         }
     }
 }
 
-impl<F, C> Iterator for SineWave<F, C> {
-    type Item = f32;
-
-    fn next(&mut self) -> Option<Self::Item> {
+impl<F, C> SineWave<F, C> {
+    fn fill<T>(&self, frames: &mut [T], sample: impl Fn(f32) -> T) {
         let delta = self.param.delta.load(Ordering::Relaxed);
         let gain = self.param.gain.load(Ordering::Relaxed);
-
-        let frame = gain * self.phase.sin();
-
-        self.phase += delta;
-        while self.phase > 2.0 * PI {
-            self.phase -= 2.0 * PI;
+        let mut phase = self.phase.load(Ordering::Relaxed);
+        for frame in frames {
+            *frame = sample(gain * phase.sin());
+            phase = (phase + delta) % (2.0 * PI);
         }
-
-        Some(frame)
+        self.phase.store(phase, Ordering::Relaxed);
     }
 }
 
@@ -190,13 +185,11 @@ impl AudioOutputCallback for SineWave<f32, Mono> {
     type FrameType = (f32, Mono);
 
     fn on_audio_ready(
-        &mut self,
+        &self,
         _stream: &mut dyn AudioOutputStreamSafe,
         frames: &mut [f32],
     ) -> DataCallbackResult {
-        for frame in frames {
-            *frame = self.next().unwrap();
-        }
+        self.fill(frames, |value| value);
         DataCallbackResult::Continue
     }
 }
@@ -205,14 +198,11 @@ impl AudioOutputCallback for SineWave<f32, Stereo> {
     type FrameType = (f32, Stereo);
 
     fn on_audio_ready(
-        &mut self,
+        &self,
         _stream: &mut dyn AudioOutputStreamSafe,
         frames: &mut [(f32, f32)],
     ) -> DataCallbackResult {
-        for frame in frames {
-            frame.0 = self.next().unwrap();
-            frame.1 = frame.0;
-        }
+        self.fill(frames, |value| (value, value));
         DataCallbackResult::Continue
     }
 }

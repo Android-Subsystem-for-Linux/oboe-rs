@@ -103,71 +103,71 @@ pub trait AudioStreamBase {
 
 impl<T: RawAudioStreamBase> AudioStreamBase for T {
     fn get_channel_count(&self) -> ChannelCount {
-        FromPrimitive::from_i32(self._raw_base().mChannelCount).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mChannelCount }).unwrap()
     }
 
     fn get_direction(&self) -> Direction {
-        FromPrimitive::from_i32(self._raw_base().mDirection).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mDirection }).unwrap()
     }
 
     fn get_sample_rate(&self) -> i32 {
-        self._raw_base().mSampleRate
+        unsafe { (*self._raw_base()).mSampleRate }
     }
 
     fn get_frames_per_callback(&self) -> i32 {
-        self._raw_base().mFramesPerCallback
+        unsafe { (*self._raw_base()).mFramesPerCallback }
     }
 
     fn get_format(&self) -> AudioFormat {
-        FromPrimitive::from_i32(self._raw_base().mFormat).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mFormat }).unwrap()
     }
 
     fn get_buffer_size_in_frames(&self) -> i32 {
-        self._raw_base().mBufferSizeInFrames
+        unsafe { (*self._raw_base()).mBufferSizeInFrames }
     }
 
     fn get_buffer_capacity_in_frames(&self) -> i32 {
-        self._raw_base().mBufferCapacityInFrames
+        unsafe { (*self._raw_base()).mBufferCapacityInFrames }
     }
 
     fn get_sharing_mode(&self) -> SharingMode {
-        FromPrimitive::from_i32(self._raw_base().mSharingMode).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mSharingMode }).unwrap()
     }
 
     fn get_performance_mode(&self) -> PerformanceMode {
-        FromPrimitive::from_i32(self._raw_base().mPerformanceMode).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mPerformanceMode }).unwrap()
     }
 
     fn get_device_id(&self) -> i32 {
-        self._raw_base().mDeviceId
+        unsafe { oboe_sys::oboe_AudioStreamBase_getDeviceId(self._raw_base()) }
     }
 
     fn get_usage(&self) -> Usage {
-        FromPrimitive::from_i32(self._raw_base().mUsage).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mUsage }).unwrap()
     }
 
     fn get_content_type(&self) -> ContentType {
-        FromPrimitive::from_i32(self._raw_base().mContentType).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mContentType }).unwrap()
     }
 
     fn get_input_preset(&self) -> InputPreset {
-        FromPrimitive::from_i32(self._raw_base().mInputPreset).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mInputPreset }).unwrap()
     }
 
     fn get_session_id(&self) -> SessionId {
-        FromPrimitive::from_i32(self._raw_base().mSessionId).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mSessionId }).unwrap()
     }
 
     fn is_channel_conversion_allowed(&self) -> bool {
-        self._raw_base().mChannelConversionAllowed
+        unsafe { (*self._raw_base()).mChannelConversionAllowed }
     }
 
     fn is_format_conversion_allowed(&self) -> bool {
-        self._raw_base().mFormatConversionAllowed
+        unsafe { (*self._raw_base()).mFormatConversionAllowed }
     }
 
     fn get_sample_rate_conversion_quality(&self) -> SampleRateConversionQuality {
-        FromPrimitive::from_i32(self._raw_base().mSampleRateConversionQuality).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mSampleRateConversionQuality }).unwrap()
     }
 }
 

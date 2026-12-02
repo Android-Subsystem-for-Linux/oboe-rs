@@ -17,6 +17,14 @@ namespace oboe {
     builder->~AudioStreamBuilder(); // call destructor directly to avoid free data
   }
 
+  int32_t AudioStreamBase_getDeviceId(const AudioStreamBase *base) {
+    return base->getDeviceId();
+  }
+
+  void AudioStreamBuilder_setDeviceId(AudioStreamBuilder *builder, int32_t deviceId) {
+    builder->setDeviceId(deviceId);
+  }
+
   AudioApi AudioStreamBuilder_getAudioApi(const AudioStreamBuilder *builder) {
     return builder->getAudioApi();
   }

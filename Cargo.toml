@@ -3,12 +3,12 @@ members = ["sys", "demo"]
 resolver = "2"
 
 [workspace.package]
-version = "0.6.1"
+version = "0.7.0"
 keywords = ["oboe", "android", "audio", "aaudio", "opensles"]
 authors = ["K. <kayo@illumium.org>"]
 license = "Apache-2.0"
-repository = "https://github.com/katyo/oboe-rs"
-homepage = "https://github.com/katyo/oboe-rs"
+repository = "https://github.com/Android-Subsystem-for-Linux/oboe-rs"
+homepage = "https://github.com/Android-Subsystem-for-Linux/oboe-rs"
 edition = "2021"
 
 [workspace.dependencies]
@@ -26,11 +26,11 @@ log = "0.4"
 android_logger = "0.13"
 
 [workspace.dependencies.oboe-sys]
-version = "0.6"
+version = "0.7"
 path = "sys"
 
 [workspace.dependencies.oboe]
-version = "0.6"
+version = "0.7"
 path = ""
 
 [workspace.dependencies.egui-winit]

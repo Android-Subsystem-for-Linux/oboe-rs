@@ -24,7 +24,7 @@ fn main() {
         env!("CARGO_PKG_VERSION"),
         target,
         profile,
-        "https://github.com/katyo/{package}-rs/releases/download/{version}/lib{package}-ext_{target}_{profile}.tar.gz",
+        "https://github.com/Android-Subsystem-for-Linux/{package}-rs/releases/download/{version}/lib{package}-ext_{target}_{profile}.tar.gz",
         out_dir,
         src_dir,
         ext_dir,
@@ -43,6 +43,10 @@ fn main() {
 
     add_lib("oboe-ext", !cfg!(feature = "shared-link"));
 
+    if !cfg!(feature = "shared-stdcxx") {
+        // The NDK provides the C++ ABI as a separate archive alongside libc++_static.
+        add_lib("c++abi", false);
+    }
     add_lib("log", false);
     add_lib("OpenSLES", false);
 }
@@ -137,7 +141,7 @@ impl Builder {
         let bindings = bindgen::Builder::default()
             .detect_include_paths(true)
             .clang_args(&clang_args)
-            .clang_args(&["-xc++", "-std=c++14"])
+            .clang_args(&["-xc++", "-std=c++17"])
             .clang_args(&[
                 format!("-I{}", ext_include.display()),
                 format!("-I{}", src_include.display()),
@@ -158,6 +162,7 @@ impl Builder {
             .allowlist_type("oboe::StabilizedCallback")
             .allowlist_type("oboe::DefaultStreamValues")
             .allowlist_type("oboe::Version")
+            .allowlist_function("oboe::AudioStreamBase_getDeviceId")
             .allowlist_function("oboe::AudioStreamBuilder_.+")
             .allowlist_function("oboe::AudioStream_.+")
             .allowlist_function("oboe::AudioStreamShared_.*")
@@ -213,49 +218,19 @@ impl Builder {
             "aaudio/AAudioLoader.cpp",
             "aaudio/AudioStreamAAudio.cpp",
             "common/AdpfWrapper.cpp",
-            "common/AudioSourceCaller.cpp",
             "common/AudioStream.cpp",
             "common/AudioStreamBuilder.cpp",
-            "common/DataConversionFlowGraph.cpp",
-            "common/FilterAudioStream.cpp",
             "common/FixedBlockAdapter.cpp",
             "common/FixedBlockReader.cpp",
             "common/FixedBlockWriter.cpp",
             "common/LatencyTuner.cpp",
-            "common/SourceFloatCaller.cpp",
-            "common/SourceI16Caller.cpp",
-            "common/SourceI24Caller.cpp",
-            "common/SourceI32Caller.cpp",
+            "common/OboeExtensions.cpp",
             "common/Utilities.cpp",
             "common/QuirksManager.cpp",
             "fifo/FifoBuffer.cpp",
             "fifo/FifoController.cpp",
             "fifo/FifoControllerBase.cpp",
             "fifo/FifoControllerIndirect.cpp",
-            "flowgraph/FlowGraphNode.cpp",
-            "flowgraph/ChannelCountConverter.cpp",
-            "flowgraph/ClipToRange.cpp",
-            "flowgraph/ManyToMultiConverter.cpp",
-            "flowgraph/MonoToMultiConverter.cpp",
-            "flowgraph/MultiToMonoConverter.cpp",
-            "flowgraph/RampLinear.cpp",
-            "flowgraph/SampleRateConverter.cpp",
-            "flowgraph/SinkFloat.cpp",
-            "flowgraph/SinkI16.cpp",
-            "flowgraph/SinkI24.cpp",
-            "flowgraph/SinkI32.cpp",
-            "flowgraph/SourceFloat.cpp",
-            "flowgraph/SourceI16.cpp",
-            "flowgraph/SourceI24.cpp",
-            "flowgraph/SourceI32.cpp",
-            "flowgraph/resampler/IntegerRatio.cpp",
-            "flowgraph/resampler/LinearResampler.cpp",
-            "flowgraph/resampler/MultiChannelResampler.cpp",
-            "flowgraph/resampler/PolyphaseResampler.cpp",
-            "flowgraph/resampler/PolyphaseResamplerMono.cpp",
-            "flowgraph/resampler/PolyphaseResamplerStereo.cpp",
-            "flowgraph/resampler/SincResampler.cpp",
-            "flowgraph/resampler/SincResamplerStereo.cpp",
             "opensles/AudioInputStreamOpenSLES.cpp",
             "opensles/AudioOutputStreamOpenSLES.cpp",
             "opensles/AudioStreamBuffered.cpp",
@@ -266,6 +241,42 @@ impl Builder {
             "common/StabilizedCallback.cpp",
             "common/Trace.cpp",
             "common/Version.cpp",
+            "common/AudioSourceCaller.cpp",
+            "common/DataConversionFlowGraph.cpp",
+            "common/FilterAudioStream.cpp",
+            "common/SourceFloatCaller.cpp",
+            "common/SourceI16Caller.cpp",
+            "common/SourceI24Caller.cpp",
+            "common/SourceI32Caller.cpp",
+            "flowgraph/FlowGraphNode.cpp",
+            "flowgraph/ChannelCountConverter.cpp",
+            "flowgraph/ClipToRange.cpp",
+            "flowgraph/Limiter.cpp",
+            "flowgraph/ManyToMultiConverter.cpp",
+            "flowgraph/MonoBlend.cpp",
+            "flowgraph/MonoToMultiConverter.cpp",
+            "flowgraph/MultiToManyConverter.cpp",
+            "flowgraph/MultiToMonoConverter.cpp",
+            "flowgraph/RampLinear.cpp",
+            "flowgraph/SampleRateConverter.cpp",
+            "flowgraph/SinkFloat.cpp",
+            "flowgraph/SinkI16.cpp",
+            "flowgraph/SinkI24.cpp",
+            "flowgraph/SinkI32.cpp",
+            "flowgraph/SinkI8_24.cpp",
+            "flowgraph/SourceFloat.cpp",
+            "flowgraph/SourceI16.cpp",
+            "flowgraph/SourceI24.cpp",
+            "flowgraph/SourceI32.cpp",
+            "flowgraph/SourceI8_24.cpp",
+            "flowgraph/resampler/IntegerRatio.cpp",
+            "flowgraph/resampler/LinearResampler.cpp",
+            "flowgraph/resampler/MultiChannelResampler.cpp",
+            "flowgraph/resampler/PolyphaseResampler.cpp",
+            "flowgraph/resampler/PolyphaseResamplerMono.cpp",
+            "flowgraph/resampler/PolyphaseResamplerStereo.cpp",
+            "flowgraph/resampler/SincResampler.cpp",
+            "flowgraph/resampler/SincResamplerStereo.cpp",
         ];
 
         let ext_files = &[
@@ -308,8 +319,7 @@ impl Builder {
             library.define("OBOE_ENABLE_LOGGING", "1");
         }
 
-        library.static_flag(!cfg!(feature = "shared-link"));
-        library.shared_flag(cfg!(feature = "shared-link"));
+        library.extra_warnings(false);
 
         library.include(self.src_dir.join("include"));
         library.include(self.src_dir.join("src"));

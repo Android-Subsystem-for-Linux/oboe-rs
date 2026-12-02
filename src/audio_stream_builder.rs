@@ -87,12 +87,8 @@ impl<D, C, T> fmt::Debug for AudioStreamBuilder<D, C, T> {
 }
 
 impl<D, C, T> RawAudioStreamBase for AudioStreamBuilder<D, C, T> {
-    fn _raw_base(&self) -> &ffi::oboe_AudioStreamBase {
-        unsafe { &*ffi::oboe_AudioStreamBuilder_getBase(&**self.raw as *const _ as *mut _) }
-    }
-
-    fn _raw_base_mut(&mut self) -> &mut ffi::oboe_AudioStreamBase {
-        unsafe { &mut *ffi::oboe_AudioStreamBuilder_getBase(&mut **self.raw) }
+    fn _raw_base(&self) -> *const ffi::oboe_AudioStreamBase {
+        unsafe { ffi::oboe_AudioStreamBuilder_getBase(&**self.raw as *const _ as *mut _) }
     }
 }
 
@@ -109,6 +105,10 @@ impl Default for AudioStreamBuilder<Output, Unspecified, Unspecified> {
 }
 
 impl<D, C, T> AudioStreamBuilder<D, C, T> {
+    fn _raw_base_mut(&mut self) -> &mut ffi::oboe_AudioStreamBase {
+        // Builders are exclusively owned until open_stream consumes them.
+        unsafe { &mut *ffi::oboe_AudioStreamBuilder_getBase(&mut **self.raw) }
+    }
     fn convert<D1, C1, T1>(self) -> AudioStreamBuilder<D1, C1, T1> {
         AudioStreamBuilder {
             raw: ManuallyDrop::new(self.destructs()),
@@ -408,7 +408,7 @@ impl<D, C, T> AudioStreamBuilder<D, C, T> {
      * stream will have device ID unspecified.
      */
     pub fn set_device_id(mut self, device_id: i32) -> Self {
-        self._raw_base_mut().mDeviceId = device_id;
+        unsafe { ffi::oboe_AudioStreamBuilder_setDeviceId(&mut **self.raw, device_id) };
         self
     }
 
@@ -582,12 +582,8 @@ impl<D, F> fmt::Debug for AudioStreamBuilderAsync<D, F> {
 }
 
 impl<D, F> RawAudioStreamBase for AudioStreamBuilderAsync<D, F> {
-    fn _raw_base(&self) -> &ffi::oboe_AudioStreamBase {
-        unsafe { &*ffi::oboe_AudioStreamBuilder_getBase(&**self.raw as *const _ as *mut _) }
-    }
-
-    fn _raw_base_mut(&mut self) -> &mut ffi::oboe_AudioStreamBase {
-        unsafe { &mut *ffi::oboe_AudioStreamBuilder_getBase(&mut **self.raw) }
+    fn _raw_base(&self) -> *const ffi::oboe_AudioStreamBase {
+        unsafe { ffi::oboe_AudioStreamBuilder_getBase(&**self.raw as *const _ as *mut _) }
     }
 }
 

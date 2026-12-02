@@ -5,8 +5,6 @@ use std::{
 
 use oboe_sys as ffi;
 
-use num_traits::FromPrimitive;
-
 use super::{
     AudioInputStreamSafe, AudioOutputStreamSafe, AudioStreamBuilderHandle, AudioStreamRef,
     DataCallbackResult, Error, IsFrameType,
@@ -18,7 +16,7 @@ use super::{
  * 1) moving data to/from an audio stream using `on_audio_ready`
  * 2) being alerted when a stream has an error using `on_error_*` methods
  */
-pub trait AudioInputCallback {
+pub trait AudioInputCallback: Send + Sync + 'static {
     /**
      * The sample type and number of channels for processing.
      *
@@ -44,7 +42,7 @@ pub trait AudioInputCallback {
      * closed after this method returns.
      */
     fn on_error_before_close(
-        &mut self,
+        &self,
         _audio_stream: &mut dyn AudioInputStreamSafe,
         _error: Error,
     ) {
@@ -60,7 +58,7 @@ pub trait AudioInputCallback {
      * You can safely delete the old AudioStream in this method.
      */
     fn on_error_after_close(
-        &mut self,
+        &self,
         _audio_stream: &mut dyn AudioInputStreamSafe,
         _error: Error,
     ) {
@@ -103,7 +101,7 @@ pub trait AudioInputCallback {
      * we recommend the use of non-blocking techniques such as an atomic FIFO.
      */
     fn on_audio_ready(
-        &mut self,
+        &self,
         audio_stream: &mut dyn AudioInputStreamSafe,
         audio_data: &[<Self::FrameType as IsFrameType>::Type],
     ) -> DataCallbackResult;
@@ -115,7 +113,7 @@ pub trait AudioInputCallback {
  * 1) moving data to/from an audio stream using `on_audio_ready`
  * 2) being alerted when a stream has an error using `on_error_*` methods
  */
-pub trait AudioOutputCallback {
+pub trait AudioOutputCallback: Send + Sync + 'static {
     /**
      * The sample type and number of channels for processing.
      *
@@ -141,7 +139,7 @@ pub trait AudioOutputCallback {
      * closed after this method returns.
      */
     fn on_error_before_close(
-        &mut self,
+        &self,
         _audio_stream: &mut dyn AudioOutputStreamSafe,
         _error: Error,
     ) {
@@ -157,7 +155,7 @@ pub trait AudioOutputCallback {
      * You can safely delete the old AudioStream in this method.
      */
     fn on_error_after_close(
-        &mut self,
+        &self,
         _audio_stream: &mut dyn AudioOutputStreamSafe,
         _error: Error,
     ) {
@@ -200,7 +198,7 @@ pub trait AudioOutputCallback {
      * we recommend the use of non-blocking techniques such as an atomic FIFO.
      */
     fn on_audio_ready(
-        &mut self,
+        &self,
         audio_stream: &mut dyn AudioOutputStreamSafe,
         audio_data: &mut [<Self::FrameType as IsFrameType>::Type],
     ) -> DataCallbackResult;
@@ -257,10 +255,10 @@ unsafe extern "C" fn on_error_before_close_input_wrapper<T: AudioInputCallback>(
     audio_stream: *mut ffi::oboe_AudioStream,
     error: ffi::oboe_Result,
 ) {
-    let mut audio_stream = AudioStreamRef::wrap_raw(&mut *audio_stream);
-    let callback = &mut *(context as *mut T);
+    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
+    let callback = &*(context as *const T);
 
-    callback.on_error_before_close(&mut audio_stream, FromPrimitive::from_i32(error).unwrap());
+    callback.on_error_before_close(&mut audio_stream, Error::from_native(error));
 }
 
 unsafe extern "C" fn on_error_after_close_input_wrapper<T: AudioInputCallback>(
@@ -268,10 +266,10 @@ unsafe extern "C" fn on_error_after_close_input_wrapper<T: AudioInputCallback>(
     audio_stream: *mut ffi::oboe_AudioStream,
     error: ffi::oboe_Result,
 ) {
-    let mut audio_stream = AudioStreamRef::wrap_raw(&mut *audio_stream);
-    let callback = &mut *(context as *mut T);
+    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
+    let callback = &*(context as *const T);
 
-    callback.on_error_after_close(&mut audio_stream, FromPrimitive::from_i32(error).unwrap());
+    callback.on_error_after_close(&mut audio_stream, Error::from_native(error));
 }
 
 unsafe extern "C" fn on_audio_ready_input_wrapper<T: AudioInputCallback>(
@@ -280,14 +278,14 @@ unsafe extern "C" fn on_audio_ready_input_wrapper<T: AudioInputCallback>(
     audio_data: *mut c_void,
     num_frames: i32,
 ) -> ffi::oboe_DataCallbackResult {
-    let mut audio_stream = AudioStreamRef::wrap_raw(&mut *audio_stream);
+    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
 
     let audio_data = from_raw_parts(
         audio_data as *const <T::FrameType as IsFrameType>::Type,
         num_frames as usize,
     );
 
-    let callback = &mut *(context as *mut T);
+    let callback = &*(context as *const T);
 
     callback.on_audio_ready(&mut audio_stream, audio_data) as i32
 }
@@ -297,11 +295,11 @@ unsafe extern "C" fn on_error_before_close_output_wrapper<T: AudioOutputCallback
     audio_stream: *mut ffi::oboe_AudioStream,
     error: ffi::oboe_Result,
 ) {
-    let mut audio_stream = AudioStreamRef::wrap_raw(&mut *audio_stream);
+    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
 
-    let callback = &mut *(context as *mut T);
+    let callback = &*(context as *const T);
 
-    callback.on_error_before_close(&mut audio_stream, FromPrimitive::from_i32(error).unwrap());
+    callback.on_error_before_close(&mut audio_stream, Error::from_native(error));
 }
 
 unsafe extern "C" fn on_error_after_close_output_wrapper<T: AudioOutputCallback>(
@@ -309,10 +307,10 @@ unsafe extern "C" fn on_error_after_close_output_wrapper<T: AudioOutputCallback>
     audio_stream: *mut ffi::oboe_AudioStream,
     error: ffi::oboe_Result,
 ) {
-    let mut audio_stream = AudioStreamRef::wrap_raw(&mut *audio_stream);
-    let callback = &mut *(context as *mut T);
+    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
+    let callback = &*(context as *const T);
 
-    callback.on_error_after_close(&mut audio_stream, FromPrimitive::from_i32(error).unwrap());
+    callback.on_error_after_close(&mut audio_stream, Error::from_native(error));
 }
 
 unsafe extern "C" fn on_audio_ready_output_wrapper<T: AudioOutputCallback>(
@@ -321,14 +319,14 @@ unsafe extern "C" fn on_audio_ready_output_wrapper<T: AudioOutputCallback>(
     audio_data: *mut c_void,
     num_frames: i32,
 ) -> ffi::oboe_DataCallbackResult {
-    let mut audio_stream = AudioStreamRef::wrap_raw(&mut *audio_stream);
+    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
 
     let audio_data = from_raw_parts_mut(
         audio_data as *mut <T::FrameType as IsFrameType>::Type,
         num_frames as usize,
     );
 
-    let callback = &mut *(context as *mut T);
+    let callback = &*(context as *const T);
 
     callback.on_audio_ready(&mut audio_stream, audio_data) as i32
 }

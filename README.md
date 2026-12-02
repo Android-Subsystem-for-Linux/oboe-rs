@@ -35,91 +35,35 @@ To build applications you need recent version of __cargo-apk__, which supports l
 
 For building host crates which requires C-compiler you may also set __HOST_CC__ environment variable with path to your C-compiler.
 
-## Usage example
+## Callback playback
 
-Playing sine wave in asynchronous (callback-driven) mode:
+The Rosetta branch builds Google Oboe 1.11.2 from source. An audio callback is
+owned by the stream. Error notifications may run on a different thread from
+data callbacks, so shared callback state must be thread-safe.
 
-```rust
-use oboe::{
-    AudioOutputCallback,
-    AudioOutputStream,
-    AudioStreamBuilder,
-    DataCallbackResult,
-    PerformanceMode,
-    SharingMode,
-    Mono,
-};
+```no_run
+use oboe::{AudioOutputCallback, AudioOutputStreamSafe, AudioStream, AudioStreamBuilder,
+           DataCallbackResult, PerformanceMode, SharingMode, Stereo};
 
-// Structure for sound generator
-pub struct SineWave {
-    frequency: f32,
-    gain: f32,
-    phase: f32,
-    delta: Option<f32>,
-}
+struct Silence;
 
-// Default constructor for sound generator
-impl Default for SineWave {
-    fn default() -> Self {
-        Self {
-            frequency: 440.0,
-            gain: 0.5,
-            phase: 0.0,
-            delta: None,
-        }
-    }
-}
+impl AudioOutputCallback for Silence {
+    type FrameType = (f32, Stereo);
 
-// Audio output callback trait implementation
-impl AudioOutputCallback for SineWave {
-    // Define type for frames which we would like to process
-    type FrameType = (f32, Mono);
-
-    // Implement sound data output callback
-    fn on_audio_ready(&mut self, stream: &mut dyn AudioOutputStream, frames: &mut [f32]) -> DataCallbackResult {
-        // Configure out wave generator
-        if self.delta.is_none() {
-            let sample_rate = stream.get_sample_rate() as f32;
-            self.delta = (self.frequency * 2.0 * PI / sample_rate).into();
-            println!("Prepare sine wave generator: samplerate={}, time delta={}", sample_rate, self.delta.unwrap());
-        }
-
-        let delta = self.delta.unwrap();
-
-        // Generate audio frames to fill the output buffer
-        for frame in frames {
-            *frame = self.gain * self.phase.sin();
-            self.phase += delta;
-            while self.phase > 2.0 * PI {
-                self.phase -= 2.0 * PI;
-            }
-        }
-
-        // Notify the oboe that stream is continued
+    fn on_audio_ready(&self, _: &mut dyn AudioOutputStreamSafe,
+                      frames: &mut [(f32, f32)]) -> DataCallbackResult {
+        frames.fill((0.0, 0.0));
         DataCallbackResult::Continue
     }
 }
 
-// ...
-
-// Create playback stream
-let mut sine = AudioStreamBuilder::default()
-    // select desired performance mode
+let mut stream = AudioStreamBuilder::default()
+    .set_f32()
+    .set_stereo()
     .set_performance_mode(PerformanceMode::LowLatency)
-    // select desired sharing mode
     .set_sharing_mode(SharingMode::Shared)
-    // select sound sample format
-    .set_format::<f32>()
-    // select channels configuration
-    .set_channel_count::<Mono>()
-    // set our generator as callback
-    .set_callback(SineWave::default())
-    // open the output stream
-    .open_stream()
-    .unwrap();
-
-// Start playback
-sine.start().unwrap();
-
-// ...
+    .set_callback(Silence)
+    .open_stream()?;
+stream.start()?;
+# Ok::<(), oboe::Error>(())
 ```

@@ -130,7 +130,7 @@ pub(crate) fn wrap_status(result: i32) -> Status {
     if result == ffi::oboe_Result_OK {
         Ok(())
     } else {
-        Err(FromPrimitive::from_i32(result).unwrap())
+        Err(Error::from_native(result))
     }
 }
 
@@ -138,7 +138,7 @@ pub(crate) fn wrap_result<T>(result: ffi::oboe_ResultWithValue<T>) -> Result<T> 
     if result.mError == ffi::oboe_Result_OK {
         Ok(result.mValue)
     } else {
-        Err(FromPrimitive::from_i32(result.mError).unwrap())
+        Err(Error::from_native(result.mError))
     }
 }
 
@@ -148,6 +148,8 @@ pub(crate) fn wrap_result<T>(result: ffi::oboe_ResultWithValue<T>) -> Result<T> 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive, ToPrimitive)]
 #[repr(i32)]
 pub enum Error {
+    /// An error from a newer Android audio API that has no named Oboe equivalent.
+    Unknown = i32::MIN,
     Disconnected = ffi::oboe_Result_ErrorDisconnected,
     IllegalArgument = ffi::oboe_Result_ErrorIllegalArgument,
     Internal = ffi::oboe_Result_ErrorInternal,
@@ -165,6 +167,12 @@ pub enum Error {
     NoService = ffi::oboe_Result_ErrorNoService,
     InvalidRate = ffi::oboe_Result_ErrorInvalidRate,
     Closed = ffi::oboe_Result_ErrorClosed,
+}
+
+impl Error {
+    pub(crate) fn from_native(value: i32) -> Self {
+        FromPrimitive::from_i32(value).unwrap_or(Error::Unknown)
+    }
 }
 
 impl error::Error for Error {}

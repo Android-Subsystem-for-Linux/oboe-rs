@@ -5,7 +5,6 @@ use std::{
     fmt::{self, Display},
     marker::PhantomData,
     mem::{transmute, MaybeUninit},
-    ops::{Deref, DerefMut},
 };
 
 use super::{
@@ -351,20 +350,20 @@ pub trait AudioOutputStreamSync: AudioOutputStream {
 impl<T: RawAudioStream + RawAudioStreamBase> AudioStreamSafe for T {
     fn set_buffer_size_in_frames(&mut self, requested_frames: i32) -> Result<i32> {
         wrap_result(unsafe {
-            ffi::oboe_AudioStream_setBufferSizeInFrames(self._raw_stream_mut(), requested_frames)
+            ffi::oboe_AudioStream_setBufferSizeInFrames(self._raw_stream(), requested_frames)
         })
     }
 
     fn get_state(&self) -> StreamState {
         FromPrimitive::from_i32(unsafe {
-            ffi::oboe_AudioStream_getState(self._raw_stream() as *const _ as *mut _)
+            ffi::oboe_AudioStream_getState(self._raw_stream())
         })
         .unwrap()
     }
 
     fn get_xrun_count(&self) -> Result<i32> {
         wrap_result(unsafe {
-            ffi::oboe_AudioStream_getXRunCount(self._raw_stream() as *const _ as *mut _)
+            ffi::oboe_AudioStream_getXRunCount(self._raw_stream())
         })
     }
 
@@ -373,21 +372,21 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStreamSafe for T {
     }
 
     fn get_frames_per_burst(&mut self) -> i32 {
-        unsafe { ffi::oboe_AudioStream_getFramesPerBurst(self._raw_stream_mut()) }
+        unsafe { ffi::oboe_AudioStream_getFramesPerBurst(self._raw_stream()) }
     }
 
     fn get_bytes_per_sample(&mut self) -> i32 {
-        unsafe { ffi::oboe_AudioStream_getBytesPerSample(self._raw_stream_mut()) }
+        unsafe { ffi::oboe_AudioStream_getBytesPerSample(self._raw_stream()) }
     }
 
     fn calculate_latency_millis(&mut self) -> Result<f64> {
-        wrap_result(unsafe { ffi::oboe_AudioStream_calculateLatencyMillis(self._raw_stream_mut()) })
+        wrap_result(unsafe { ffi::oboe_AudioStream_calculateLatencyMillis(self._raw_stream()) })
     }
 
     fn get_timestamp(&mut self, clock_id: i32 /* clockid_t */) -> Result<FrameTimestamp> {
         wrap_result(unsafe {
             transmute(ffi::oboe_AudioStream_getTimestamp(
-                self._raw_stream_mut() as *mut _ as *mut c_void,
+                self._raw_stream() as *mut _ as *mut c_void,
                 clock_id,
             ))
         })
@@ -399,23 +398,23 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStreamSafe for T {
     }
 
     fn get_available_frames(&mut self) -> Result<i32> {
-        wrap_result(unsafe { ffi::oboe_AudioStream_getAvailableFrames(self._raw_stream_mut()) })
+        wrap_result(unsafe { ffi::oboe_AudioStream_getAvailableFrames(self._raw_stream()) })
     }
 }
 
 impl<T: RawAudioStream + RawAudioStreamBase> AudioStream for T {
     fn open(&mut self) -> Status {
-        wrap_status(unsafe { ffi::oboe_AudioStream_open(self._raw_stream_mut()) })
+        wrap_status(unsafe { ffi::oboe_AudioStream_open(self._raw_stream()) })
     }
 
     fn close(&mut self) -> Status {
-        wrap_status(unsafe { ffi::oboe_AudioStream_close1(self._raw_stream_mut()) })
+        wrap_status(unsafe { ffi::oboe_AudioStream_close1(self._raw_stream()) })
     }
 
     fn start_with_timeout(&mut self, timeout_nanoseconds: i64) -> Status {
         wrap_status(unsafe {
             ffi::oboe_AudioStream_start(
-                self._raw_stream_mut() as *mut _ as *mut c_void,
+                self._raw_stream() as *mut _ as *mut c_void,
                 timeout_nanoseconds,
             )
         })
@@ -424,18 +423,18 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStream for T {
     fn stop_with_timeout(&mut self, timeout_nanoseconds: i64) -> Status {
         wrap_status(unsafe {
             ffi::oboe_AudioStream_stop(
-                self._raw_stream_mut() as *mut _ as *mut c_void,
+                self._raw_stream() as *mut _ as *mut c_void,
                 timeout_nanoseconds,
             )
         })
     }
 
     fn request_start(&mut self) -> Status {
-        wrap_status(unsafe { ffi::oboe_AudioStream_requestStart(self._raw_stream_mut()) })
+        wrap_status(unsafe { ffi::oboe_AudioStream_requestStart(self._raw_stream()) })
     }
 
     fn request_stop(&mut self) -> Status {
-        wrap_status(unsafe { ffi::oboe_AudioStream_requestStop(self._raw_stream_mut()) })
+        wrap_status(unsafe { ffi::oboe_AudioStream_requestStop(self._raw_stream()) })
     }
 
     fn wait_for_state_change(
@@ -443,16 +442,16 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStream for T {
         input_state: StreamState,
         timeout_nanoseconds: i64,
     ) -> Result<StreamState> {
-        let mut next_state = MaybeUninit::<StreamState>::uninit();
+        let mut next_state = MaybeUninit::<i32>::uninit();
         wrap_status(unsafe {
             ffi::oboe_AudioStream_waitForStateChange(
-                self._raw_stream_mut(),
+                self._raw_stream(),
                 input_state as i32,
-                next_state.as_mut_ptr() as *mut i32,
+                next_state.as_mut_ptr(),
                 timeout_nanoseconds,
             )
         })
-        .map(|_| unsafe { next_state.assume_init() })
+        .and_then(|_| FromPrimitive::from_i32(unsafe { next_state.assume_init() }).ok_or(crate::Error::Unknown))
     }
 
     fn wait_for_available_frames(
@@ -462,7 +461,7 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStream for T {
     ) -> Result<i32> {
         wrap_result(unsafe {
             ffi::oboe_AudioStream_waitForAvailableFrames(
-                self._raw_stream_mut(),
+                self._raw_stream(),
                 num_frames,
                 timeout_nanoseconds,
             )
@@ -473,7 +472,7 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStream for T {
 impl<T: RawAudioInputStream + RawAudioStream + RawAudioStreamBase> AudioInputStreamSafe for T {
     fn get_frames_read(&mut self) -> i64 {
         unsafe {
-            ffi::oboe_AudioStream_getFramesRead(self._raw_stream_mut() as *mut _ as *mut c_void)
+            ffi::oboe_AudioStream_getFramesRead(self._raw_stream() as *mut _ as *mut c_void)
         }
     }
 }
@@ -483,7 +482,7 @@ impl<T: RawAudioInputStream + RawAudioStream + RawAudioStreamBase> AudioInputStr
 impl<T: RawAudioOutputStream + RawAudioStream + RawAudioStreamBase> AudioOutputStreamSafe for T {
     fn get_frames_written(&mut self) -> i64 {
         unsafe {
-            ffi::oboe_AudioStream_getFramesWritten(self._raw_stream_mut() as *mut _ as *mut c_void)
+            ffi::oboe_AudioStream_getFramesWritten(self._raw_stream() as *mut _ as *mut c_void)
         }
     }
 }
@@ -492,7 +491,7 @@ impl<T: RawAudioOutputStream + RawAudioStream + RawAudioStreamBase> AudioOutputS
     fn pause_with_timeout(&mut self, timeout_nanoseconds: i64) -> Status {
         wrap_status(unsafe {
             ffi::oboe_AudioStream_pause(
-                self._raw_stream_mut() as *mut _ as *mut c_void,
+                self._raw_stream() as *mut _ as *mut c_void,
                 timeout_nanoseconds,
             )
         })
@@ -501,18 +500,18 @@ impl<T: RawAudioOutputStream + RawAudioStream + RawAudioStreamBase> AudioOutputS
     fn flush_with_timeout(&mut self, timeout_nanoseconds: i64) -> Status {
         wrap_status(unsafe {
             ffi::oboe_AudioStream_flush(
-                self._raw_stream_mut() as *mut _ as *mut c_void,
+                self._raw_stream() as *mut _ as *mut c_void,
                 timeout_nanoseconds,
             )
         })
     }
 
     fn request_pause(&mut self) -> Status {
-        wrap_status(unsafe { ffi::oboe_AudioStream_requestPause(self._raw_stream_mut()) })
+        wrap_status(unsafe { ffi::oboe_AudioStream_requestPause(self._raw_stream()) })
     }
 
     fn request_flush(&mut self) -> Status {
-        wrap_status(unsafe { ffi::oboe_AudioStream_requestFlush(self._raw_stream_mut()) })
+        wrap_status(unsafe { ffi::oboe_AudioStream_requestFlush(self._raw_stream()) })
     }
 }
 
@@ -573,17 +572,10 @@ impl AsMut<ffi::oboe_AudioStreamShared> for AudioStreamHandle {
     }
 }
 
-impl Deref for AudioStreamHandle {
-    type Target = ffi::oboe_AudioStream;
-
-    fn deref(&self) -> &Self::Target {
-        unsafe { &*ffi::oboe_AudioStreamShared_deref(&self.0 as *const _ as *mut _) }
-    }
-}
-
-impl DerefMut for AudioStreamHandle {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        unsafe { &mut *ffi::oboe_AudioStreamShared_deref(&mut self.0) }
+impl AudioStreamHandle {
+    fn as_ptr(&self) -> *mut ffi::oboe_AudioStream {
+        // AudioStreamShared_deref only calls shared_ptr::get().
+        unsafe { ffi::oboe_AudioStreamShared_deref(std::ptr::from_ref(&self.0).cast_mut()) }
     }
 }
 
@@ -592,8 +584,8 @@ impl DerefMut for AudioStreamHandle {
  */
 #[repr(transparent)]
 pub struct AudioStreamRef<'s, D> {
-    raw: &'s mut ffi::oboe_AudioStream,
-    _phantom: PhantomData<D>,
+    raw: *mut ffi::oboe_AudioStream,
+    _phantom: PhantomData<(&'s (), D)>,
 }
 
 impl<'s, D> fmt::Debug for AudioStreamRef<'s, D> {
@@ -603,7 +595,7 @@ impl<'s, D> fmt::Debug for AudioStreamRef<'s, D> {
 }
 
 impl<'s, D> AudioStreamRef<'s, D> {
-    pub(crate) fn wrap_raw<'a: 's>(raw: &'a mut ffi::oboe_AudioStream) -> Self {
+    pub(crate) unsafe fn wrap_raw(raw: *mut ffi::oboe_AudioStream) -> Self {
         Self {
             raw,
             _phantom: PhantomData,
@@ -612,21 +604,13 @@ impl<'s, D> AudioStreamRef<'s, D> {
 }
 
 impl<'s, D> RawAudioStreamBase for AudioStreamRef<'s, D> {
-    fn _raw_base(&self) -> &ffi::oboe_AudioStreamBase {
-        unsafe { &*ffi::oboe_AudioStream_getBase(self.raw as *const _ as *mut _) }
-    }
-
-    fn _raw_base_mut(&mut self) -> &mut ffi::oboe_AudioStreamBase {
-        unsafe { &mut *ffi::oboe_AudioStream_getBase(self.raw) }
+    fn _raw_base(&self) -> *const ffi::oboe_AudioStreamBase {
+        unsafe { ffi::oboe_AudioStream_getBase(self._raw_stream()) }
     }
 }
 
 impl<'s, D> RawAudioStream for AudioStreamRef<'s, D> {
-    fn _raw_stream(&self) -> &ffi::oboe_AudioStream {
-        self.raw
-    }
-
-    fn _raw_stream_mut(&mut self) -> &mut ffi::oboe_AudioStream {
+    fn _raw_stream(&self) -> *mut ffi::oboe_AudioStream {
         self.raw
     }
 }
@@ -668,22 +652,14 @@ impl<D, F> Drop for AudioStreamAsync<D, F> {
 }
 
 impl<D, T> RawAudioStreamBase for AudioStreamAsync<D, T> {
-    fn _raw_base(&self) -> &ffi::oboe_AudioStreamBase {
-        unsafe { &*ffi::oboe_AudioStream_getBase(&*self.raw as *const _ as *mut _) }
-    }
-
-    fn _raw_base_mut(&mut self) -> &mut ffi::oboe_AudioStreamBase {
-        unsafe { &mut *ffi::oboe_AudioStream_getBase(&mut *self.raw as *mut _) }
+    fn _raw_base(&self) -> *const ffi::oboe_AudioStreamBase {
+        unsafe { ffi::oboe_AudioStream_getBase(self._raw_stream()) }
     }
 }
 
 impl<D, F> RawAudioStream for AudioStreamAsync<D, F> {
-    fn _raw_stream(&self) -> &ffi::oboe_AudioStream {
-        &self.raw
-    }
-
-    fn _raw_stream_mut(&mut self) -> &mut ffi::oboe_AudioStream {
-        &mut self.raw
+    fn _raw_stream(&self) -> *mut ffi::oboe_AudioStream {
+        self.raw.as_ptr()
     }
 }
 
@@ -724,22 +700,14 @@ impl<D, F> Drop for AudioStreamSync<D, F> {
 }
 
 impl<D, T> RawAudioStreamBase for AudioStreamSync<D, T> {
-    fn _raw_base(&self) -> &ffi::oboe_AudioStreamBase {
-        unsafe { &*ffi::oboe_AudioStream_getBase(&*self.raw as *const _ as *mut _) }
-    }
-
-    fn _raw_base_mut(&mut self) -> &mut ffi::oboe_AudioStreamBase {
-        unsafe { &mut *ffi::oboe_AudioStream_getBase(&mut *self.raw as *mut _) }
+    fn _raw_base(&self) -> *const ffi::oboe_AudioStreamBase {
+        unsafe { ffi::oboe_AudioStream_getBase(self._raw_stream()) }
     }
 }
 
 impl<D, F> RawAudioStream for AudioStreamSync<D, F> {
-    fn _raw_stream(&self) -> &ffi::oboe_AudioStream {
-        &self.raw
-    }
-
-    fn _raw_stream_mut(&mut self) -> &mut ffi::oboe_AudioStream {
-        &mut self.raw
+    fn _raw_stream(&self) -> *mut ffi::oboe_AudioStream {
+        self.raw.as_ptr()
     }
 }
 
@@ -757,7 +725,7 @@ impl<F: IsFrameType> AudioInputStreamSync for AudioStreamSync<Input, F> {
     ) -> Result<i32> {
         wrap_result(unsafe {
             ffi::oboe_AudioStream_read(
-                &mut *self.raw,
+                self.raw.as_ptr(),
                 buffer.as_mut_ptr() as *mut c_void,
                 buffer.len() as i32,
                 timeout_nanoseconds,
@@ -776,7 +744,7 @@ impl<F: IsFrameType> AudioOutputStreamSync for AudioStreamSync<Output, F> {
     ) -> Result<i32> {
         wrap_result(unsafe {
             ffi::oboe_AudioStream_write(
-                &mut *self.raw,
+                self.raw.as_ptr(),
                 buffer.as_ptr() as *const c_void,
                 buffer.len() as i32,
                 timeout_nanoseconds,

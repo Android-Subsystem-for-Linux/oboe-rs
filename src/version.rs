@@ -31,6 +31,7 @@ impl Version {
      * The version as text
      */
     pub fn text() -> &'static str {
-        unsafe { from_utf8_unchecked(ffi::oboe_Version_Text.as_ref()) }
+        let text = ffi::oboe_Version_Text;
+        unsafe { from_utf8_unchecked(&text[..text.len() - 1]) }
     }
 }
