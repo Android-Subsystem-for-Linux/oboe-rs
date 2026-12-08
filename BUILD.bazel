@@ -1,0 +1,27 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "Cargo.toml",
+    "README.md",
+    "src/lib.rs",
+])
+
+filegroup(
+    name = "srcs",
+    srcs = glob(["src/**/*.rs"]),
+)
+
+alias(
+    name = "liboboe.so",
+    actual = "//sys:liboboe.so",
+)
+
+alias(
+    name = "oboe_license",
+    actual = "//sys:oboe/LICENSE",
+)
+
+alias(
+    name = "oboe_sys",
+    actual = "//sys:oboe_sys",
+)
