@@ -1,5 +1,6 @@
 use std::{
     ffi::c_void,
+    panic::{self, AssertUnwindSafe},
     slice::{from_raw_parts, from_raw_parts_mut},
 };
 
@@ -246,8 +247,14 @@ pub(crate) fn set_output_callback<T: AudioOutputCallback>(
 }
 
 unsafe extern "C" fn drop_context<T>(context: *mut c_void) {
-    let context = Box::from_raw(context as *mut T);
-    drop(context);
+    if context.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `context` was allocated via `Box::into_raw` for `T` and is dropped once.
+        let context = unsafe { Box::from_raw(context as *mut T) };
+        drop(context);
+    }));
 }
 
 unsafe extern "C" fn on_error_before_close_input_wrapper<T: AudioInputCallback>(
@@ -255,10 +262,15 @@ unsafe extern "C" fn on_error_before_close_input_wrapper<T: AudioInputCallback>(
     audio_stream: *mut ffi::oboe_AudioStream,
     error: ffi::oboe_Result,
 ) {
-    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
-    let callback = &*(context as *const T);
-
-    callback.on_error_before_close(&mut audio_stream, Error::from_native(error));
+    if context.is_null() || audio_stream.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `audio_stream` and `context` are non-null and valid for the callback duration.
+        let mut audio_stream = unsafe { AudioStreamRef::wrap_raw(audio_stream) };
+        let callback = unsafe { &*(context as *const T) };
+        callback.on_error_before_close(&mut audio_stream, Error::from_native(error));
+    }));
 }
 
 unsafe extern "C" fn on_error_after_close_input_wrapper<T: AudioInputCallback>(
@@ -266,10 +278,15 @@ unsafe extern "C" fn on_error_after_close_input_wrapper<T: AudioInputCallback>(
     audio_stream: *mut ffi::oboe_AudioStream,
     error: ffi::oboe_Result,
 ) {
-    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
-    let callback = &*(context as *const T);
-
-    callback.on_error_after_close(&mut audio_stream, Error::from_native(error));
+    if context.is_null() || audio_stream.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `audio_stream` and `context` are non-null and valid for the callback duration.
+        let mut audio_stream = unsafe { AudioStreamRef::wrap_raw(audio_stream) };
+        let callback = unsafe { &*(context as *const T) };
+        callback.on_error_after_close(&mut audio_stream, Error::from_native(error));
+    }));
 }
 
 unsafe extern "C" fn on_audio_ready_input_wrapper<T: AudioInputCallback>(
@@ -278,16 +295,30 @@ unsafe extern "C" fn on_audio_ready_input_wrapper<T: AudioInputCallback>(
     audio_data: *mut c_void,
     num_frames: i32,
 ) -> ffi::oboe_DataCallbackResult {
-    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
-
-    let audio_data = from_raw_parts(
-        audio_data as *const <T::FrameType as IsFrameType>::Type,
-        num_frames as usize,
-    );
-
-    let callback = &*(context as *const T);
-
-    callback.on_audio_ready(&mut audio_stream, audio_data) as i32
+    if context.is_null() || audio_stream.is_null() || num_frames < 0 {
+        return DataCallbackResult::Stop as i32;
+    }
+    let num_frames = num_frames as usize;
+    if num_frames > 0 && audio_data.is_null() {
+        return DataCallbackResult::Stop as i32;
+    }
+    panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointers are non-null (for num_frames > 0) and valid for the callback duration.
+        let mut audio_stream = unsafe { AudioStreamRef::wrap_raw(audio_stream) };
+        let audio_data = if num_frames == 0 {
+            &[]
+        } else {
+            unsafe {
+                from_raw_parts(
+                    audio_data as *const <T::FrameType as IsFrameType>::Type,
+                    num_frames,
+                )
+            }
+        };
+        let callback = unsafe { &*(context as *const T) };
+        callback.on_audio_ready(&mut audio_stream, audio_data) as i32
+    }))
+    .unwrap_or(DataCallbackResult::Stop as i32)
 }
 
 unsafe extern "C" fn on_error_before_close_output_wrapper<T: AudioOutputCallback>(
@@ -295,11 +326,15 @@ unsafe extern "C" fn on_error_before_close_output_wrapper<T: AudioOutputCallback
     audio_stream: *mut ffi::oboe_AudioStream,
     error: ffi::oboe_Result,
 ) {
-    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
-
-    let callback = &*(context as *const T);
-
-    callback.on_error_before_close(&mut audio_stream, Error::from_native(error));
+    if context.is_null() || audio_stream.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `audio_stream` and `context` are non-null and valid for the callback duration.
+        let mut audio_stream = unsafe { AudioStreamRef::wrap_raw(audio_stream) };
+        let callback = unsafe { &*(context as *const T) };
+        callback.on_error_before_close(&mut audio_stream, Error::from_native(error));
+    }));
 }
 
 unsafe extern "C" fn on_error_after_close_output_wrapper<T: AudioOutputCallback>(
@@ -307,10 +342,15 @@ unsafe extern "C" fn on_error_after_close_output_wrapper<T: AudioOutputCallback>
     audio_stream: *mut ffi::oboe_AudioStream,
     error: ffi::oboe_Result,
 ) {
-    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
-    let callback = &*(context as *const T);
-
-    callback.on_error_after_close(&mut audio_stream, Error::from_native(error));
+    if context.is_null() || audio_stream.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `audio_stream` and `context` are non-null and valid for the callback duration.
+        let mut audio_stream = unsafe { AudioStreamRef::wrap_raw(audio_stream) };
+        let callback = unsafe { &*(context as *const T) };
+        callback.on_error_after_close(&mut audio_stream, Error::from_native(error));
+    }));
 }
 
 unsafe extern "C" fn on_audio_ready_output_wrapper<T: AudioOutputCallback>(
@@ -319,14 +359,28 @@ unsafe extern "C" fn on_audio_ready_output_wrapper<T: AudioOutputCallback>(
     audio_data: *mut c_void,
     num_frames: i32,
 ) -> ffi::oboe_DataCallbackResult {
-    let mut audio_stream = AudioStreamRef::wrap_raw(audio_stream);
-
-    let audio_data = from_raw_parts_mut(
-        audio_data as *mut <T::FrameType as IsFrameType>::Type,
-        num_frames as usize,
-    );
-
-    let callback = &*(context as *const T);
-
-    callback.on_audio_ready(&mut audio_stream, audio_data) as i32
+    if context.is_null() || audio_stream.is_null() || num_frames < 0 {
+        return DataCallbackResult::Stop as i32;
+    }
+    let num_frames = num_frames as usize;
+    if num_frames > 0 && audio_data.is_null() {
+        return DataCallbackResult::Stop as i32;
+    }
+    panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointers are non-null (for num_frames > 0) and valid for the callback duration.
+        let mut audio_stream = unsafe { AudioStreamRef::wrap_raw(audio_stream) };
+        let audio_data = if num_frames == 0 {
+            &mut []
+        } else {
+            unsafe {
+                from_raw_parts_mut(
+                    audio_data as *mut <T::FrameType as IsFrameType>::Type,
+                    num_frames,
+                )
+            }
+        };
+        let callback = unsafe { &*(context as *const T) };
+        callback.on_audio_ready(&mut audio_stream, audio_data) as i32
+    }))
+    .unwrap_or(DataCallbackResult::Stop as i32)
 }

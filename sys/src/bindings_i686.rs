@@ -1697,6 +1697,10 @@ extern "C" {
     );
 }
 extern "C" {
+    #[link_name = "\u{1}_ZN4oboe37AudioStreamBase_getBufferSizeInFramesEPNS_15AudioStreamBaseE"]
+    pub fn oboe_AudioStreamBase_getBufferSizeInFrames(base: *mut oboe_AudioStreamBase) -> i32;
+}
+extern "C" {
     #[link_name = "\u{1}_ZN4oboe27AudioStreamBase_getDeviceIdEPKNS_15AudioStreamBaseE"]
     pub fn oboe_AudioStreamBase_getDeviceId(base: *const oboe_AudioStreamBase) -> i32;
 }

@@ -22,12 +22,13 @@ pub(crate) struct AudioStreamBuilderHandle(ffi::oboe_AudioStreamBuilder);
 
 impl AudioStreamBuilderHandle {
     pub(crate) fn open_stream(&mut self) -> Result<AudioStreamHandle> {
-        let mut stream = AudioStreamHandle::default();
-
-        wrap_status(unsafe {
-            ffi::oboe_AudioStreamBuilder_openStreamShared(&mut **self, stream.as_mut())
-        })
-        .map(|_| stream)
+        let mut raw = MaybeUninit::<ffi::oboe_AudioStreamShared>::uninit();
+        let status = unsafe {
+            ffi::oboe_AudioStreamBuilder_openStreamShared(&mut **self, raw.as_mut_ptr())
+        };
+        // AudioStreamBuilder_openStreamShared placement-new constructs `raw` before openStream.
+        let stream = AudioStreamHandle(unsafe { raw.assume_init() });
+        wrap_status(status).map(|_| stream)
     }
 }
 
@@ -244,7 +245,7 @@ impl<D, C, T> AudioStreamBuilder<D, C, T> {
      */
     pub fn get_audio_api(&self) -> AudioApi {
         FromPrimitive::from_i32(unsafe { ffi::oboe_AudioStreamBuilder_getAudioApi(&**self.raw) })
-            .unwrap()
+            .unwrap_or(AudioApi::Unspecified)
     }
 
     /**

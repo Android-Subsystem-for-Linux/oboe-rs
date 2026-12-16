@@ -17,6 +17,10 @@ namespace oboe {
     builder->~AudioStreamBuilder(); // call destructor directly to avoid free data
   }
 
+  int32_t AudioStreamBase_getBufferSizeInFrames(AudioStreamBase *base) {
+    return base->getBufferSizeInFrames();
+  }
+
   int32_t AudioStreamBase_getDeviceId(const AudioStreamBase *base) {
     return base->getDeviceId();
   }

@@ -1,9 +1,10 @@
+#include <new>
 #include "oboe/OboeExt.h"
 
 namespace oboe {
   void AudioStreamShared_clone(const AudioStreamShared *sharedStream,
                                AudioStreamShared *newSharedStream) {
-    *newSharedStream = *sharedStream; // initialize with copy constructor
+    new (newSharedStream) AudioStreamShared(*sharedStream);
   }
 
   void AudioStreamShared_delete(AudioStreamShared *sharedStream) {

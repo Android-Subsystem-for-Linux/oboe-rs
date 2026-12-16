@@ -55,6 +55,7 @@ namespace oboe {
                                       const ErrorCloseHandler before_close,
                                       const ErrorCloseHandler after_close);
 
+  int32_t AudioStreamBase_getBufferSizeInFrames(AudioStreamBase *base);
   int32_t AudioStreamBase_getDeviceId(const AudioStreamBase *base);
   void AudioStreamBuilder_setDeviceId(AudioStreamBuilder *builder, int32_t deviceId);
   AudioApi AudioStreamBuilder_getAudioApi(const AudioStreamBuilder *builder);

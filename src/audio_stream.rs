@@ -358,7 +358,7 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStreamSafe for T {
         FromPrimitive::from_i32(unsafe {
             ffi::oboe_AudioStream_getState(self._raw_stream())
         })
-        .unwrap()
+        .unwrap_or(StreamState::Unknown)
     }
 
     fn get_xrun_count(&self) -> Result<i32> {
@@ -394,7 +394,7 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStreamSafe for T {
 
     fn get_audio_api(&self) -> AudioApi {
         FromPrimitive::from_i32(unsafe { ffi::oboe_AudioStream_getAudioApi(self._raw_stream()) })
-            .unwrap()
+            .unwrap_or(AudioApi::Unspecified)
     }
 
     fn get_available_frames(&mut self) -> Result<i32> {
@@ -532,16 +532,15 @@ pub(crate) fn audio_stream_fmt<T: AudioStreamSafe>(
     '\n'.fmt(f)
 }
 
-pub(crate) struct AudioStreamHandle(ffi::oboe_AudioStreamShared);
+pub(crate) struct AudioStreamHandle(pub(crate) ffi::oboe_AudioStreamShared);
 
 impl Clone for AudioStreamHandle {
     fn clone(&self) -> Self {
-        // We free to clone shared pointers
-        let mut new = Self::default();
-
-        unsafe { ffi::oboe_AudioStreamShared_clone(&self.0, new.as_mut()) };
-
-        new
+        let mut new = MaybeUninit::<ffi::oboe_AudioStreamShared>::uninit();
+        unsafe {
+            ffi::oboe_AudioStreamShared_clone(&self.0, new.as_mut_ptr());
+            Self(new.assume_init())
+        }
     }
 }
 
@@ -551,24 +550,6 @@ impl Drop for AudioStreamHandle {
         // The error callback could be holding a shared_ptr, so don't delete AudioStream
         // directly, but only its shared_ptr.
         unsafe { ffi::oboe_AudioStreamShared_delete(&mut self.0 as *mut _) };
-    }
-}
-
-impl Default for AudioStreamHandle {
-    fn default() -> Self {
-        Self(unsafe { MaybeUninit::zeroed().assume_init() })
-    }
-}
-
-impl AsRef<ffi::oboe_AudioStreamShared> for AudioStreamHandle {
-    fn as_ref(&self) -> &ffi::oboe_AudioStreamShared {
-        &self.0
-    }
-}
-
-impl AsMut<ffi::oboe_AudioStreamShared> for AudioStreamHandle {
-    fn as_mut(&mut self) -> &mut ffi::oboe_AudioStreamShared {
-        &mut self.0
     }
 }
 

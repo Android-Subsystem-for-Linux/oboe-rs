@@ -162,7 +162,7 @@ impl Builder {
             .allowlist_type("oboe::StabilizedCallback")
             .allowlist_type("oboe::DefaultStreamValues")
             .allowlist_type("oboe::Version")
-            .allowlist_function("oboe::AudioStreamBase_getDeviceId")
+            .allowlist_function("oboe::AudioStreamBase_.+")
             .allowlist_function("oboe::AudioStreamBuilder_.+")
             .allowlist_function("oboe::AudioStream_.+")
             .allowlist_function("oboe::AudioStreamShared_.*")

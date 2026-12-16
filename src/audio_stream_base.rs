@@ -103,11 +103,13 @@ pub trait AudioStreamBase {
 
 impl<T: RawAudioStreamBase> AudioStreamBase for T {
     fn get_channel_count(&self) -> ChannelCount {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mChannelCount }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mChannelCount })
+            .unwrap_or(ChannelCount::Unspecified)
     }
 
     fn get_direction(&self) -> Direction {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mDirection }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mDirection })
+            .unwrap_or(Direction::Output)
     }
 
     fn get_sample_rate(&self) -> i32 {
@@ -119,11 +121,14 @@ impl<T: RawAudioStreamBase> AudioStreamBase for T {
     }
 
     fn get_format(&self) -> AudioFormat {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mFormat }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mFormat })
+            .unwrap_or(AudioFormat::Invalid)
     }
 
     fn get_buffer_size_in_frames(&self) -> i32 {
-        unsafe { (*self._raw_base()).mBufferSizeInFrames }
+        unsafe {
+            oboe_sys::oboe_AudioStreamBase_getBufferSizeInFrames(self._raw_base() as *mut _)
+        }
     }
 
     fn get_buffer_capacity_in_frames(&self) -> i32 {
@@ -131,11 +136,13 @@ impl<T: RawAudioStreamBase> AudioStreamBase for T {
     }
 
     fn get_sharing_mode(&self) -> SharingMode {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mSharingMode }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mSharingMode })
+            .unwrap_or(SharingMode::Shared)
     }
 
     fn get_performance_mode(&self) -> PerformanceMode {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mPerformanceMode }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mPerformanceMode })
+            .unwrap_or(PerformanceMode::None)
     }
 
     fn get_device_id(&self) -> i32 {
@@ -143,19 +150,26 @@ impl<T: RawAudioStreamBase> AudioStreamBase for T {
     }
 
     fn get_usage(&self) -> Usage {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mUsage }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mUsage }).unwrap_or(Usage::Media)
     }
 
     fn get_content_type(&self) -> ContentType {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mContentType }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mContentType })
+            .unwrap_or(ContentType::Music)
     }
 
     fn get_input_preset(&self) -> InputPreset {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mInputPreset }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mInputPreset })
+            .unwrap_or(InputPreset::Generic)
     }
 
     fn get_session_id(&self) -> SessionId {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mSessionId }).unwrap()
+        let raw = unsafe { (*self._raw_base()).mSessionId };
+        FromPrimitive::from_i32(raw).unwrap_or(if raw > 0 {
+            SessionId::Allocate
+        } else {
+            SessionId::None
+        })
     }
 
     fn is_channel_conversion_allowed(&self) -> bool {
@@ -167,7 +181,8 @@ impl<T: RawAudioStreamBase> AudioStreamBase for T {
     }
 
     fn get_sample_rate_conversion_quality(&self) -> SampleRateConversionQuality {
-        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mSampleRateConversionQuality }).unwrap()
+        FromPrimitive::from_i32(unsafe { (*self._raw_base()).mSampleRateConversionQuality })
+            .unwrap_or(SampleRateConversionQuality::None)
     }
 }
 
