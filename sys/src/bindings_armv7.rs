@@ -1845,6 +1845,21 @@ extern "C" {
     pub fn oboe_AudioStream_getBase(oboeStream: *mut oboe_AudioStream)
         -> *mut oboe_AudioStreamBase;
 }
+extern "C" {
+    #[link_name = "\u{1}_ZN4oboe37AudioStream_setPerformanceHintEnabledEPNS_11AudioStreamEb"]
+    pub fn oboe_AudioStream_setPerformanceHintEnabled(
+        oboeStream: *mut oboe_AudioStream,
+        enabled: bool,
+    );
+}
+extern "C" {
+    #[link_name = "\u{1}_ZN4oboe36AudioStream_isPerformanceHintEnabledEPNS_11AudioStreamE"]
+    pub fn oboe_AudioStream_isPerformanceHintEnabled(oboeStream: *mut oboe_AudioStream) -> bool;
+}
+extern "C" {
+    #[link_name = "\u{1}_ZN4oboe31AudioStream_getDeviceSampleRateEPKNS_11AudioStreamE"]
+    pub fn oboe_AudioStream_getDeviceSampleRate(oboeStream: *const oboe_AudioStream) -> i32;
+}
 pub type __kernel_clockid_t = ::std::os::raw::c_int;
 pub type __clockid_t = __kernel_clockid_t;
 pub type clockid_t = __clockid_t;

@@ -133,6 +133,22 @@ pub trait AudioStreamSafe: AudioStreamBase {
      * Returns the number of frames of data currently in the buffer
      */
     fn get_available_frames(&mut self) -> Result<i32>;
+
+    /**
+     * Enable or disable the device-specific CPU performance hint (ADPF).
+     */
+    fn set_performance_hint_enabled(&mut self, enabled: bool);
+
+    /**
+     * Returns true if CPU performance hints (ADPF) have been requested on this stream.
+     */
+    fn is_performance_hint_enabled(&self) -> bool;
+
+    /**
+     * Returns the sample rate of the underlying hardware/device stream (or the child stream's
+     * sample rate when wrapped by `FilterAudioStream`).
+     */
+    fn get_device_sample_rate(&self) -> i32;
 }
 
 /**
@@ -399,6 +415,18 @@ impl<T: RawAudioStream + RawAudioStreamBase> AudioStreamSafe for T {
 
     fn get_available_frames(&mut self) -> Result<i32> {
         wrap_result(unsafe { ffi::oboe_AudioStream_getAvailableFrames(self._raw_stream()) })
+    }
+
+    fn set_performance_hint_enabled(&mut self, enabled: bool) {
+        unsafe { ffi::oboe_AudioStream_setPerformanceHintEnabled(self._raw_stream(), enabled) }
+    }
+
+    fn is_performance_hint_enabled(&self) -> bool {
+        unsafe { ffi::oboe_AudioStream_isPerformanceHintEnabled(self._raw_stream()) }
+    }
+
+    fn get_device_sample_rate(&self) -> i32 {
+        unsafe { ffi::oboe_AudioStream_getDeviceSampleRate(self._raw_stream()) }
     }
 }
 

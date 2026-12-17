@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_import", "cc_library")
 load("@rules_rust//rust:defs.bzl", "rust_library")
+load(":patch.bzl", "patched_source")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -19,15 +20,107 @@ _OBOE_COPTS = [
     "-w",
 ]
 
+patched_source(
+    name = "patched_audio_stream_h",
+    out = "patched/include/oboe/AudioStream.h",
+    src = "oboe/include/oboe/AudioStream.h",
+    substitutions = {
+        "    void setPerformanceHintEnabled(bool enabled) {\n        mPerformanceHintEnabled = enabled;\n    }": (
+            "    virtual int32_t getDeviceSampleRate() const {\n" +
+            "        return getSampleRate();\n" +
+            "    }\n\n" +
+            "    virtual void setPerformanceHintEnabled(bool enabled) {\n" +
+            "        mPerformanceHintEnabled = enabled;\n" +
+            "    }"
+        ),
+        "    bool isPerformanceHintEnabled() {\n        return mPerformanceHintEnabled;\n    }": (
+            "    virtual bool isPerformanceHintEnabled() {\n" +
+            "        return mPerformanceHintEnabled;\n" +
+            "    }"
+        ),
+    },
+)
+
+patched_source(
+    name = "patched_filter_audio_stream_h",
+    out = "patched/src/common/FilterAudioStream.h",
+    src = "oboe/src/common/FilterAudioStream.h",
+    substitutions = {
+        "    oboe::Result getLastErrorCallbackResult() const override {\n        return mChildStream->getLastErrorCallbackResult();\n    }": (
+            "    oboe::Result getLastErrorCallbackResult() const override {\n" +
+            "        return mChildStream->getLastErrorCallbackResult();\n" +
+            "    }\n\n" +
+            "    int32_t getDeviceSampleRate() const override {\n" +
+            "        return mChildStream->getDeviceSampleRate();\n" +
+            "    }\n\n" +
+            "    void setPerformanceHintEnabled(bool enabled) override {\n" +
+            "        AudioStream::setPerformanceHintEnabled(enabled);\n" +
+            "        mChildStream->setPerformanceHintEnabled(enabled);\n" +
+            "    }\n\n" +
+            "    bool isPerformanceHintEnabled() override {\n" +
+            "        return mChildStream->isPerformanceHintEnabled();\n" +
+            "    }"
+        ),
+    },
+)
+
+patched_source(
+    name = "patched_adpf_wrapper_cpp",
+    out = "patched/src/common/AdpfWrapper.cpp",
+    src = "oboe/src/common/AdpfWrapper.cpp",
+    substitutions = {
+        "    APerformanceHintManager* manager = gAPH_getManagerFn();": (
+            "    APerformanceHintManager* manager = gAPH_getManagerFn();\n" +
+            "    if (manager == nullptr) {\n" +
+            "        return -1;\n" +
+            "    }"
+        ),
+    },
+)
+
+# Colocate the two translation units that `#include "FilterAudioStream.h"` next to the patched
+# header so relative quote-include resolution picks the patched copy even without sandboxing.
+patched_source(
+    name = "patched_audio_stream_builder_cpp",
+    out = "patched/src/common/AudioStreamBuilder.cpp",
+    src = "oboe/src/common/AudioStreamBuilder.cpp",
+)
+
+patched_source(
+    name = "patched_filter_audio_stream_cpp",
+    out = "patched/src/common/FilterAudioStream.cpp",
+    src = "oboe/src/common/FilterAudioStream.cpp",
+)
+
+cc_library(
+    name = "oboe_patched_headers",
+    hdrs = [
+        ":patched_audio_stream_h",
+        ":patched_filter_audio_stream_h",
+    ],
+    includes = [
+        "patched/include",
+        "patched/src/common",
+    ],
+    target_compatible_with = _ANDROID,
+)
+
 cc_library(
     name = "oboe_headers",
-    hdrs = glob([
-        "oboe/include/**/*.h",
-        "oboe/src/**/*.h",
-    ]),
+    hdrs = glob(
+        [
+            "oboe/include/**/*.h",
+            "oboe/src/**/*.h",
+        ],
+        exclude = [
+            "oboe/include/oboe/AudioStream.h",
+            "oboe/src/common/FilterAudioStream.h",
+        ],
+    ),
     includes = [
         "oboe/include",
         "oboe/src",
+        "oboe/src/common",
     ],
     target_compatible_with = _ANDROID,
 )
@@ -37,12 +130,12 @@ cc_binary(
     srcs = [
         "oboe/src/aaudio/AAudioLoader.cpp",
         "oboe/src/aaudio/AudioStreamAAudio.cpp",
-        "oboe/src/common/AdpfWrapper.cpp",
+        ":patched_adpf_wrapper_cpp",
         "oboe/src/common/AudioSourceCaller.cpp",
         "oboe/src/common/AudioStream.cpp",
-        "oboe/src/common/AudioStreamBuilder.cpp",
+        ":patched_audio_stream_builder_cpp",
         "oboe/src/common/DataConversionFlowGraph.cpp",
-        "oboe/src/common/FilterAudioStream.cpp",
+        ":patched_filter_audio_stream_cpp",
         "oboe/src/common/FixedBlockAdapter.cpp",
         "oboe/src/common/FixedBlockReader.cpp",
         "oboe/src/common/FixedBlockWriter.cpp",
@@ -108,7 +201,10 @@ cc_binary(
     ],
     linkshared = True,
     target_compatible_with = _ANDROID,
-    deps = [":oboe_headers"],
+    deps = [
+        ":oboe_patched_headers",
+        ":oboe_headers",
+    ],
 )
 
 cc_import(
@@ -129,6 +225,7 @@ cc_library(
     includes = ["oboe-ext/include"],
     target_compatible_with = _ANDROID,
     deps = [
+        ":oboe_patched_headers",
         ":oboe_headers",
         ":oboe_import",
     ],

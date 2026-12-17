@@ -100,6 +100,9 @@ namespace oboe {
                                              int64_t timeoutNanoseconds);
 
   AudioStreamBase* AudioStream_getBase(AudioStream *oboeStream);
+  void AudioStream_setPerformanceHintEnabled(AudioStream *oboeStream, bool enabled);
+  bool AudioStream_isPerformanceHintEnabled(AudioStream *oboeStream);
+  int32_t AudioStream_getDeviceSampleRate(const AudioStream *oboeStream);
 }
 
 #endif

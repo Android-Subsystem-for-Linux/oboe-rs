@@ -97,4 +97,16 @@ namespace oboe {
   AudioStreamBase* AudioStream_getBase(AudioStream *oboeStream) {
     return static_cast<AudioStreamBase*>(oboeStream);
   }
+
+  void AudioStream_setPerformanceHintEnabled(AudioStream *oboeStream, bool enabled) {
+    oboeStream->setPerformanceHintEnabled(enabled);
+  }
+
+  bool AudioStream_isPerformanceHintEnabled(AudioStream *oboeStream) {
+    return oboeStream->isPerformanceHintEnabled();
+  }
+
+  int32_t AudioStream_getDeviceSampleRate(const AudioStream *oboeStream) {
+    return oboeStream->getDeviceSampleRate();
+  }
 }
